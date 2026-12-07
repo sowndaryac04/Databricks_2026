@@ -1,0 +1,57 @@
+# Lakeflow Job: refresh the pipeline, sync the vector index, answer a sample question, evaluate retrieval.
+resources:
+  jobs:
+    sec_rag_job:
+      name: sec_rag_job
+
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${resources.schemas.sec_rag_schema.name}
+        - name: endpoint_name
+          default: ${var.vector_search_endpoint}
+        - name: embedding_model
+          default: ${var.embedding_model}
+        - name: llm_endpoint
+          default: ${var.llm_endpoint}
+
+      trigger:
+        # Re-run whenever new filings land in the volume (paused automatically in the dev target).
+        file_arrival:
+          url: /Volumes/${var.catalog}/${resources.schemas.sec_rag_schema.name}/${resources.volumes.raw_filings.name}/
+
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "4"
+            dependencies:
+              - databricks-vectorsearch
+
+      tasks:
+        - task_key: refresh_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.sec_rag_etl.id}
+
+        - task_key: build_vector_index
+          depends_on:
+            - task_key: refresh_pipeline
+          environment_key: serverless_env
+          notebook_task:
+            notebook_path: ../src/notebooks/01_build_vector_index.py
+
+        - task_key: ask_sample_question
+          depends_on:
+            - task_key: build_vector_index
+          environment_key: serverless_env
+          notebook_task:
+            notebook_path: ../src/notebooks/02_ask_questions.py
+
+        - task_key: evaluate_retrieval
+          depends_on:
+            - task_key: build_vector_index
+          environment_key: serverless_env
+          notebook_task:
+            notebook_path: ../src/notebooks/03_evaluate_retrieval.py
+
+      max_concurrent_runs: 1

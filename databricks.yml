@@ -1,0 +1,46 @@
+# Declarative Automation Bundle for the SEC filings RAG project.
+# Docs: https://docs.databricks.com/dev-tools/bundles/index.html
+#
+#   databricks bundle validate
+#   databricks bundle deploy            # dev target (default)
+#   databricks bundle run sec_rag_job   # pipeline -> index -> Q&A -> evaluation
+
+bundle:
+  name: sec_filings_rag
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Existing Unity Catalog catalog ("workspace" is the default catalog in Databricks Free Edition)
+    default: workspace
+  schema:
+    description: Schema created by this bundle for all project tables and the raw-file volume
+    default: sec_rag
+  vector_search_endpoint:
+    description: Vector search endpoint name (Free Edition allows one endpoint)
+    default: sec-rag-endpoint
+  embedding_model:
+    description: Foundation Model embedding endpoint used by the Delta Sync index
+    default: databricks-gte-large-en
+  llm_endpoint:
+    description: Foundation Model chat endpoint used to generate answers
+    default: databricks-meta-llama-3-3-70b-instruct
+
+targets:
+  dev:
+    # Development mode prefixes resource names with [dev <user>] and pauses schedules.
+    mode: development
+    default: true
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com
+
+  prod:
+    mode: production
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    permissions:
+      - user_name: ${workspace.current_user.userName}
+        level: CAN_MANAGE

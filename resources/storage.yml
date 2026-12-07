@@ -1,0 +1,15 @@
+# Unity Catalog schema and the managed volume that receives the raw filing text files.
+resources:
+  schemas:
+    sec_rag_schema:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: SEC filings RAG project (bronze/silver/gold tables, vector index, evaluation results)
+
+  volumes:
+    raw_filings:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.sec_rag_schema.name}
+      name: raw_filings
+      volume_type: MANAGED
+      comment: Landing zone for <TICKER>_<FORM>_<YYYY-MM-DD>.txt files from scripts/download_sec_filings.py
